@@ -35,9 +35,9 @@
     const inset = Object.assign({ l: 24, r: 24, t: 24, b: 24 }, opts.inset || {});
     const site = ms.site_point, approx = Boolean(ms.is_approximate_site);
     const ringKm = typeof ms.none_within_radius_km === "number" && ms.none_within_radius_km <= 15
-      ? ms.none_within_radius_km : null;
+      ? ms.none_within_radius_km : 10; // 10 km: the usual study area in these reports
     const shapes = (ms.shapes || []).filter(function (x) { return x.nearest_point; });
-    let rKm = ringKm || 1.5;
+    let rKm = ringKm * 1.04;
     shapes.forEach(function (x) { rKm = Math.max(rKm, (x.distance_km || 0) * 1.15); });
     const cos = Math.cos((site.lat * Math.PI) / 180);
     const iw = W - inset.l - inset.r, ih = H - inset.t - inset.b;
@@ -68,13 +68,14 @@
       "aria-label": "Map of the project site and the places we measured" });
     root.appendChild(svg);
 
-    if (ringKm) {
-      const R = ringKm * pxKm;
+    const R = ringKm * pxKm;
+    {
       const g = s("g", { class: "mv-ring" });
       g.appendChild(s("path", { d: "M0 0H" + W + "V" + H + "H0Z M" + (cx - R) + " " + cy + "a" + R + " " + R + " 0 1 0 " + 2 * R + " 0a" + R + " " + R + " 0 1 0 " + -2 * R + " 0Z",
         "fill-rule": "evenodd", fill: "rgba(20,24,27,0.16)" }));
       g.appendChild(s("circle", { cx: cx, cy: cy, r: R, fill: "none", stroke: INK, "stroke-width": 7 }));
       g.appendChild(s("circle", { cx: cx, cy: cy, r: R, fill: "none", stroke: YEL, "stroke-width": 4 }));
+      g.appendChild(s("text", { x: cx, y: cy + R - 20, "text-anchor": "middle", class: "mv-scale" }, ringKm + " km around the site"));
       svg.appendChild(g);
     }
     shapes.forEach(function (x) {
@@ -106,7 +107,8 @@
         svg.appendChild(ln);
       });
     });
-    const boxes = [{ a: cx - 14, b: cy - 14, c: cx + 14, d: cy + 14 }];
+    const boxes = [{ a: cx - 14, b: cy - 14, c: cx + 14, d: cy + 14 },
+      { a: cx - 72, b: cy + R - 34, c: cx + 72, d: cy + R - 14 }];
     items.forEach(function (it) {
       svg.appendChild(s("circle", { cx: it.x, cy: it.y, r: 6, fill: BLUE, stroke: "#fff", "stroke-width": 2, "data-key": it.key }));
       boxes.push({ a: it.x - 8, b: it.y - 8, c: it.x + 8, d: it.y + 8, own: it });
