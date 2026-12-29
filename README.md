@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/Python_3.12-14181B?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12">
 </p>
 
-**Demo video:** TODO
+**Demo video:** [Watch the 2-minute demo](https://youtu.be/68yETCnnYTA)
 
 ## The problem
 
