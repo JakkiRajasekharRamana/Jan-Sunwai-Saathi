@@ -370,8 +370,16 @@ def _phonetic_fold_tokens(norm_name: str) -> list[str]:
     return folded
 
 
+def _joined_spelling_key(tokens: list[str]) -> str:
+    """One key for Indian place-name variants: Hatnoora/Hathnoora, Lingampally/Lingampalli, split words."""
+    folded = [
+        re.sub(r"pal(?:l?[iy]|le)$", "pali", tok.replace("th", "t").replace("dh", "d")) for tok in tokens
+    ]
+    return "".join(folded)
+
+
 def _safe_spelling_equal(claim_raw_name: str, osm_name: str, wanted_type: WantedType) -> bool:
-    """Return True iff every word matches after stripping post-comma text and phonetic folding."""
+    """Return True iff the names match after stripping post-comma text and folding known spellings."""
     c_base = claim_raw_name.split(",", 1)[0].strip()
     o_base = osm_name.split(",", 1)[0].strip()
     c_norm = normalize_feature_name(c_base, wanted_type)
@@ -380,7 +388,10 @@ def _safe_spelling_equal(claim_raw_name: str, osm_name: str, wanted_type: Wanted
         return False
     c_toks = _phonetic_fold_tokens(c_norm)
     o_toks = _phonetic_fold_tokens(o_norm)
-    return len(c_toks) == len(o_toks) and c_toks == o_toks
+    if c_toks == o_toks:
+        return True
+    c_key = _joined_spelling_key(c_toks)
+    return len(c_key) >= 6 and c_key == _joined_spelling_key(o_toks)
 
 
 def _extract_element_polylines(element: dict[str, Any]) -> list[list[LatLng]]:
@@ -1479,6 +1490,19 @@ def _compute_viewbox(center: LatLng, radius_m: int) -> str:
     return f"{left:.6f},{top:.6f},{right:.6f},{bottom:.6f}"
 
 
+_RENUMBERED_ROAD_GAP_KM = 5.0
+
+
+def _is_probably_renumbered_road(
+    road: ResolvedFeatureCandidate, site: LatLng, claimed_km: Optional[float]
+) -> bool:
+    """ADR-14: highway numbers get reassigned, so a same-number road far beyond the claim is not a match."""
+    if claimed_km is None or not road.geometry_coords:
+        return False
+    nearest_km, _, _ = compute_point_to_polylines_km(site, road.geometry_coords)
+    return nearest_km is not None and nearest_km > claimed_km + _RENUMBERED_ROAD_GAP_KM
+
+
 def _not_found_result(radius_km: float) -> ClaimResolutionResult:
     return ClaimResolutionResult(
         status="not_found",
@@ -1933,6 +1957,18 @@ def resolve_claims_features(
                 from_nominatim=False,
                 raw_claim_name=raw_name,
             )
+            if matched and wtype == "highway" and _is_probably_renumbered_road(
+                matched[0], project_location.point, verified_claims[i].candidate.claimed_distance_km
+            ):
+                results[i] = _not_found_result(claim_radius_km).model_copy(
+                    update={
+                        "message": (
+                            "The road with this number on the map is much farther away. Road numbers "
+                            "in India have been changed, so it may be a different road."
+                        )
+                    }
+                )
+                continue
             if matched:
                 results[i] = ClaimResolutionResult(
                     status="found",

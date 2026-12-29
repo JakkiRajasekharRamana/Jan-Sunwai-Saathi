@@ -12,9 +12,12 @@ import math
 import re
 from typing import Literal, Optional
 
+from app.models.contracts import QuoteVerificationResult
+from app.models.gemini_schemas import GeminiCoordinateCandidate
 from app.models.schemas import DatumStatus, LatLng, ProjectLocation
 from app.services.quote_verifier import (
     VerifiedCoordinateCandidate,
+    _build_canonical_text,
     canonicalize_text,
     contains_canonical_evidence,
 )
@@ -52,7 +55,7 @@ _ADDRESS_FEATURE_RE = re.compile(r"\b(?:villages?|habitations?|settlements?)\b")
 _PROJECT_OWNER_RE = re.compile(
     r"\b(?:"
     r"project\s+(?:sites?|locations?|areas?|coordinates?|boundar(?:y|ies)|extents?)|"
-    r"proposed\s+(?:projects?|plants?|mines?|quarr(?:y|ies))|"
+    r"proposed\s+(?:projects?|plants?|mines?|quarr(?:y|ies)|location(?!s?\s+(?:of|for)\b))|"
     r"(?:plant|mine|factory)\s+sites?|"
     r"mining\s+leases?|lease\s+(?:areas?|boundar(?:y|ies))|"
     r"site\s+(?:coordinates?|locations?)|"
@@ -1190,6 +1193,86 @@ def _stated_site_corners(pages: dict[int, str]) -> tuple[Optional[int], list[_Pa
     return None, []
 
 
+# ADR-14: "Latitude ... Longitude ..." printed in the report, used only when no candidate gave a point
+_LATITUDE_LABEL_RE = re.compile(r"\blat(?:itude)?\b")
+_LABELLED_BEFORE_CHARS = 160
+_LABELLED_AFTER_CHARS = 170
+
+
+def _labelled_site_location(pages: dict[int, str]) -> Optional[ProjectLocation]:
+    """Read a labelled project latitude/longitude from the report when every printed one agrees."""
+    found: list[ProjectLocation] = []
+    for page_num in sorted(pages):
+        text = pages[page_num]
+        canon, offsets, _ = _build_canonical_text(text)
+        last_end = -1
+        for match in _LATITUDE_LABEL_RE.finditer(canon):
+            if match.start() < last_end:
+                continue
+            window = canon[match.start() : match.start() + _LABELLED_AFTER_CHARS]
+            readings, _, has_range = _extract_axis_readings(window)
+            if has_range or [r.axis for r in readings] != ["lat", "lng"]:
+                continue
+            last_end = match.start() + max(r.span_end for r in readings)
+            first = max(0, match.start() - _LABELLED_BEFORE_CHARS)
+            while 0 < first < match.start() and canon[first - 1] != " ":
+                first += 1
+            quote = text[offsets[first] : offsets[last_end - 1] + 1]
+            candidate = VerifiedCoordinateCandidate(
+                candidate=GeminiCoordinateCandidate(
+                    raw_coordinate_text=text[offsets[match.start()] : offsets[last_end - 1] + 1],
+                    gemini_reported_page=page_num,
+                    exact_quote=quote,
+                ),
+                verification=QuoteVerificationResult(
+                    gemini_reported_page=page_num,
+                    matched_pdf_page=page_num,
+                    quote_verified=True,
+                    quote_match_method="exact",
+                    page_mismatch=False,
+                ),
+            )
+            location = _parse_candidates([candidate], pages)
+            if location.status == "exact_point" and location.point is not None:
+                found.append(location)
+
+    if not found:
+        return None
+    best = min(found, key=lambda loc: (loc.precision_radius_km or 0.0, loc.matched_pdf_page or 0))
+    assert best.point is not None
+    for loc in found:
+        assert loc.point is not None
+        d_lat = (loc.point.lat - best.point.lat) * _KM_PER_DEG
+        d_lng = (loc.point.lng - best.point.lng) * _KM_PER_DEG * math.cos(math.radians(best.point.lat))
+        if math.hypot(d_lat, d_lng) > _MAX_SITE_SPREAD_KM:
+            return None
+    return best.model_copy(
+        update={
+            "gemini_reported_page": None,
+            "notes": "Site position read directly from the latitude and longitude printed in the report.",
+        }
+    )
+
+
+def _candidates_agree_with(
+    location: ProjectLocation, verified_candidates: list[VerifiedCoordinateCandidate]
+) -> bool:
+    """True unless a verified Gemini quote gives a latitude or longitude that differs from this point."""
+    assert location.point is not None
+    limit_deg = _MAX_SITE_SPREAD_KM / _KM_PER_DEG
+    for vc in verified_candidates:
+        if not vc.verification.quote_verified:
+            continue
+        readings, _, _ = _extract_axis_readings(canonicalize_text(vc.candidate.exact_quote))
+        for reading in readings:
+            printed = location.point.lat if reading.axis == "lat" else location.point.lng
+            if reading.contradictory or reading.invalid_dms:
+                return False
+            if abs(reading.value_deg - printed) > limit_deg:
+                return False
+    return True
+
+
 def _spread_km(a: _ParsedPoint, b: _ParsedPoint) -> float:
     d_lat = (a.lat - b.lat) * _KM_PER_DEG
     d_lng = (a.lng - b.lng) * _KM_PER_DEG * math.cos(math.radians(a.lat))
@@ -1207,7 +1290,17 @@ def parse_project_location(
 
     corner_page, corners = _stated_site_corners(pages)
     if not corners:
-        return location
+        # Only when no quote was verified, or the sole problem was not knowing whose coordinates they are.
+        # A verified quote that contradicts Gemini's own raw text must stay refused.
+        quote_verified = any(vc.verification.quote_verified for vc in verified_candidates)
+        if location.status != "uncertain" or (
+            quote_verified and "unclear ownership" not in (location.notes or "")
+        ):
+            return location
+        labelled = _labelled_site_location(pages)
+        if labelled is None or not _candidates_agree_with(labelled, verified_candidates):
+            return location
+        return labelled
     first = corners[0]
     spread = max(_spread_km(first, c) for c in corners)
     if spread > _MAX_SITE_SPREAD_KM:

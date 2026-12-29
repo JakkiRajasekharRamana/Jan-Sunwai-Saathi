@@ -123,21 +123,37 @@ def validate_pdf_bytes(pdf_bytes: bytes, *, max_upload_bytes: int) -> None:
 # Some reports print the degree sign as a raised zero, so "17° 24' 27.80" N" is extracted as
 # "170 24' 27.80" N". Repair it ONLY when the printed number is impossible (> 90 N/S or > 180 E/W).
 _RAISED_ZERO_DEGREE_RE = re.compile(
-    r"(?<![\d.])(\d{1,2})0(\s*\d{1,2}\s*['’′]\s*\d{1,2}(?:\.\d+)?\s*(?:[\"”″]|''|’’)\s*([NSEW]))(?![a-z])"
+    r"(?<![\d.])(\d{1,2})0(\s*\d{1,2}\s*['’′]\s*\d{1,2}(?:\.\d+)?\s*(?:[\"”″]|''|’’|′′)\s*"
+    r"((?:NORTH|SOUTH|EAST|WEST|North|South|East|West|north|south|east|west)\b|[NSEW](?![a-z])))"
 )
+# The same raised zero when the axis is named before the number instead ("Latitude: 170 24' 27.80\"").
+_LABELLED_RAISED_ZERO_RE = re.compile(
+    r"\b(lat(?:itude)?|long?(?:itude)?)(\.?\s*[:=-]?\s*)(\d{1,2})0(?=\s*\d{1,2}(?:\.\d+)?\s*['’′])",
+    re.IGNORECASE,
+)
+# Look-alikes some PDFs use for the degree sign: superscript zero, ring above, small raised o, plain o.
+_DEGREE_LOOKALIKE_RE = re.compile(r"(?<=\d)\s?[⁰˚ᵒ∘oO](?=\s*\d{1,2}(?:\.\d+)?\s*['’′])")
 
 
 def repair_raised_zero_degrees(text: str) -> str:
     """Turn an impossible DMS degree value ending in a raised zero back into a degree sign."""
 
     def _fix(match: re.Match[str]) -> str:
-        limit = 90 if match.group(3) in "NS" else 180
+        limit = 90 if match.group(3)[0].upper() in "NS" else 180
         if int(match.group(1) + "0") <= limit:
             return match.group(0)
         following = match.string[match.end() : match.end() + 1]
         return f"{match.group(1)}°{match.group(2)}" + (" " if following.isalnum() else "")
 
-    return _RAISED_ZERO_DEGREE_RE.sub(_fix, text)
+    def _fix_labelled(match: re.Match[str]) -> str:
+        label, gap, degrees = match.groups()
+        limit = 90 if label.lower().startswith("lat") else 180
+        if int(degrees + "0") <= limit:
+            return match.group(0)
+        return f"{label}{gap}{degrees}°"
+
+    text = _DEGREE_LOOKALIKE_RE.sub("°", text)
+    return _LABELLED_RAISED_ZERO_RE.sub(_fix_labelled, _RAISED_ZERO_DEGREE_RE.sub(_fix, text))
 
 
 def separate_glued_lines(sorted_text: str, raw_text: str) -> str:
