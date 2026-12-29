@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jan Sunwai Saathi — What did the report leave out?</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/mapview.css">
+  <script src="/static/mapview.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- SHARED TOP HEADER -->
+  <header class="app-header">
+    <div class="header-left">
+      <span class="header-brand">Jan Sunwai Saathi</span>
+      <span id="header-doc-label" class="header-doc-label">It doesn't accuse. It shows its work.</span>
+      <span id="header-recorded-badge" class="header-recorded-badge" hidden></span>
+    </div>
+
+    <div class="header-right">
+      <div id="header-funnel" class="header-funnel tabular-num" hidden aria-label="Report summary totals"></div>
+      <button id="header-overview-btn" type="button" class="btn btn-ink-outline" hidden>
+        Overview
+      </button>
+      <button id="header-questions-btn" type="button" class="btn btn-ink-outline" hidden>
+        <span class="lbl-desktop">Questions for the hearing</span>
+        <span class="lbl-phone">Questions</span>
+      </button>
+      <button id="header-reset-btn" type="button" class="btn btn-ink-outline" hidden>
+        <span class="lbl-desktop">Check another report</span>
+        <span class="lbl-phone">New report</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main-content" class="app-main">
+    <!-- VIEW 1: START -->
+    <section id="view-start" class="view view-start" aria-labelledby="start-headline">
+      <div class="start-left">
+        <div class="start-copy">
+          <h1 id="start-headline" class="display-headline">What did the report leave&nbsp;out?</h1>
+          <p class="start-subline">
+            Big projects must file an environmental report. Gemini reads it, the map checks it, and you get the questions to ask.
+          </p>
+
+          <form id="upload-form" class="start-actions" novalidate>
+            <button id="watch-hyderabad-btn" type="button" class="btn btn-yellow-primary btn-lg" hidden>
+              Watch a Hyderabad report
+            </button>
+            <div class="demo-row">
+              <button id="watch-kokapet-btn" type="button" class="btn btn-ink-outline" hidden>
+                Another Hyderabad report
+              </button>
+              <button id="watch-demo-btn" type="button" class="btn btn-ink-outline" hidden>
+                Watch a real check
+              </button>
+            </div>
+
+            <div id="drop-zone" class="upload-box" role="region" aria-label="PDF upload area">
+              <label for="pdf-file-input" id="file-picker-label" class="btn btn-ink-outline btn-lg upload-trigger">
+                Upload your own PDF
+                <input
+                  id="pdf-file-input"
+                  name="file"
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  class="sr-only-input"
+                  aria-describedby="upload-limits-note"
+                >
+              </label>
+              <span id="selected-file-name" class="selected-file-name" aria-live="polite">
+                Or drag and drop a selectable-text PDF here
+              </span>
+              <button id="analyze-btn" type="submit" class="btn btn-yellow-primary" hidden disabled>
+                Start check
+              </button>
+            </div>
+
+            <p id="upload-limits-note" class="limits-note">
+              PDF only, up to <span id="max-upload-mb">30</span> MB.
+              <button id="live-test-btn" type="button" class="text-link-btn">
+                Run a live check on our 2-page test file
+              </button>
+            </p>
+
+            <p class="privacy-note">
+              Text from selected pages is sent to Google Gemini. Place names and site coordinates search OpenStreetMap, which also supplies the map pictures. The app does not save your PDF.
+            </p>
+          </form>
+
+          <div id="error-panel" class="error-panel" hidden role="alert" aria-live="assertive">
+            <h3 id="error-title" class="error-title" tabindex="-1">Could not complete check</h3>
+            <p id="error-message" class="error-message"></p>
+            <p id="error-request-id-row" class="error-request-id" hidden>
+              Request ID: <code id="error-request-id"></code>
+            </p>
+            <button id="retry-btn" type="button" class="btn btn-ink-outline">
+              Retry
+            </button>
+          </div>
+        </div>
+
+        <footer class="start-footer">
+          Place data:
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.
+        </footer>
+      </div>
+
+      <div class="start-right" aria-label="Example highlighted EIA page">
+        <div id="start-preview-stage" class="start-preview-stage">
+          <!-- Populated with a real page from recorded_run.ndjson if present, else a blank CSS paper sheet -->
+          <div id="start-fallback-paper" class="fallback-paper" aria-hidden="true">
+            <div class="paper-skel-line is-head"></div>
+            <div class="paper-skel-line"></div>
+            <div class="paper-skel-line is-short"></div>
+            <div class="paper-skel-line is-gap"></div>
+            <div class="paper-skel-line is-yellow"></div>
+            <div class="paper-skel-line"></div>
+            <div class="paper-skel-line is-short"></div>
+            <div class="paper-skel-line is-gap"></div>
+            <div class="paper-skel-line"></div>
+            <div class="paper-skel-line is-short"></div>
+          </div>
+          <div id="start-live-preview" class="start-live-preview" hidden>
+            <div id="start-preview-tag" class="page-corner-tag"></div>
+            <div class="page-image-frame">
+              <img id="start-preview-img" class="page-evidence-img" alt="Preview page from recorded EIA report">
+              <div id="start-preview-highlights" class="highlight-layer" aria-hidden="true"></div>
+            </div>
+            <div id="start-preview-caption" class="start-preview-caption"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: READING (matches Image 1) -->
+    <section id="view-reading" class="view view-reading" hidden aria-label="Reading PDF progress">
+      <div class="reading-desk">
+        <div id="sheet-grid" class="sheet-grid" aria-label="PDF pages grid"></div>
+      </div>
+
+      <aside class="reading-sidebar" aria-label="Processing steps">
+        <div class="reading-sidebar-top">
+          <h2 id="reading-headline" class="reading-headline">Opening the PDF.</h2>
+          <p id="loading-status" class="sr-only" role="status" aria-live="polite"></p>
+
+          <ul id="reading-steps" class="reading-steps">
+            <li id="step-open" class="reading-step">
+              <span class="step-label">Opened the PDF</span>
+              <span id="step-open-val" class="step-val tabular-num"></span>
+            </li>
+            <li id="step-pick" class="reading-step">
+              <span class="step-label">Picked pages with location claims</span>
+              <span id="step-pick-val" class="step-val tabular-num"></span>
+            </li>
+            <li id="step-gemini" class="reading-step">
+              <span class="step-label">Sent to Gemini, waiting for claims</span>
+              <span id="elapsed-time" class="step-val tabular-num">0:00</span>
+            </li>
+            <li id="step-quotes" class="reading-step">
+              <span class="step-label">Match every quote to its page</span>
+              <span id="step-quotes-val" class="step-val tabular-num"></span>
+            </li>
+            <li id="step-places" class="reading-step">
+              <span class="step-label">Find each place on OpenStreetMap</span>
+              <span id="step-places-val" class="step-val tabular-num"></span>
+            </li>
+            <li id="step-measure" class="reading-step">
+              <span class="step-label">Measure the distances</span>
+              <span id="step-measure-val" class="step-val tabular-num"></span>
+            </li>
+          </ul>
+
+          <div id="reading-demo-controls" class="reading-demo-controls" hidden>
+            <p id="reading-recorded-note" class="recorded-note"></p>
+            <button id="skip-to-findings-btn" type="button" class="btn btn-ink-primary">
+              Skip to findings
+            </button>
+          </div>
+        </div>
+
+        <div class="reading-sidebar-foot">
+          <p id="reading-coverage-foot" class="reading-footnote">
+            Yellow pages are the ones Gemini is sent. Unselected pages are not read by Gemini.
+          </p>
+        </div>
+      </aside>
+    </section>
+
+    <!-- VIEW 2B: OVERVIEW (ADR-09: first screen after reading) -->
+    <section id="view-overview" class="view view-overview" hidden aria-labelledby="overview-headline">
+      <div class="overview-top">
+        <h2 id="overview-headline" class="overview-headline" tabindex="-1"></h2>
+        <p id="overview-counts" class="overview-counts tabular-num"></p>
+      </div>
+      <div class="overview-body">
+        <div id="overview-map-wrap" class="overview-map-wrap">
+          <div id="overview-map-real" class="mv overview-map-real"></div>
+          <div class="overview-map-foot">
+            <span id="overview-map-note" class="overview-map-note"></span>
+            
+          </div>
+        </div>
+        <div id="overview-table-wrap" class="overview-table-wrap">
+          <div class="ov-scroll">
+          <div id="overview-list" class="ov-list"></div>
+          <p id="overview-no-number-note" class="overview-no-number-note" hidden></p>
+          </div>
+          <div id="overview-ask" class="ov-ask" hidden>
+            <span class="scene-tag is-ink">Ask this first</span>
+            <p id="overview-ask-text"></p>
+            <button id="overview-ask-btn" type="button" class="btn btn-ink-primary">See all questions</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lake evidence panel (ADR-09 Item 13: no yellow box because the report says nothing) -->
+      <aside id="lake-detail-panel" class="evidence-drawer-panel" hidden aria-label="Nearby water body details">
+        <div class="drawer-header">
+          <h3 id="lake-detail-title" class="drawer-title">Nearby water body</h3>
+          <button id="close-lake-panel-btn" type="button" class="btn btn-sm btn-ink-outline">Close</button>
+        </div>
+        <div class="drawer-content">
+          <div class="blue-measure-box">
+            <span id="lake-detail-kind" class="blue-measure-label">Mapped water edge</span>
+            <span id="lake-detail-dist" class="blue-measure-value tabular-num"></span>
+          </div>
+          <p id="lake-detail-note" class="finding-reason-text"></p>
+          <p id="lake-detail-gmaps-row" hidden>
+            <a id="lake-detail-gmaps-link" class="btn btn-sm btn-ink-outline" target="_blank" rel="noopener noreferrer">
+              Open in Google Maps
+            </a>
+          </p>
+          <div class="question-box">
+            <div class="question-box-head">
+              <span class="question-box-title">Question to ask</span>
+              <button id="copy-lake-question-btn" type="button" class="btn btn-sm btn-ink-outline">Copy</button>
+            </div>
+            <p id="lake-detail-question" class="question-box-text"></p>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- VIEW 3: FINDING (matches Image 2) -->
+    <section id="results-section" class="view view-finding" hidden aria-labelledby="results-heading">
+      <!-- Left column: Claim list -->
+      <aside class="finding-list-col" aria-label="Claims list">
+        <div class="finding-list-head">
+          <h2 id="results-heading" class="claims-count-label tabular-num" tabindex="-1">0 claims found</h2>
+        </div>
+        <div id="claims-list" class="claims-list" role="list"></div>
+        <div class="finding-list-foot">
+          <p id="finding-coverage-micro" class="finding-coverage-micro"></p>
+        </div>
+      </aside>
+
+      <!-- Middle column: Real PDF page on desk -->
+      <section id="finding-page-col" class="finding-page-col" aria-label="Source PDF page">
+        <div id="finding-page-tag" class="page-corner-tag">PDF page</div>
+        <div id="finding-page-viewport" class="finding-page-viewport">
+          <div id="finding-page-frame" class="page-image-frame">
+            <img id="finding-page-img" class="page-evidence-img" alt="Cited page from the uploaded EIA PDF">
+            <div id="finding-highlight-layer" class="highlight-layer" aria-hidden="true"></div>
+          </div>
+          <div id="finding-page-fallback" class="page-text-fallback" hidden>
+            <p id="finding-unverified-banner" class="unverified-banner" hidden>
+              This quote was not found in the PDF.
+            </p>
+            <div id="finding-fallback-quote"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right column: White finding panel -->
+      <section id="finding-panel" class="finding-panel" aria-label="Claim finding">
+        <div class="finding-panel-body">
+          <div class="finding-meta-top">
+            <span id="finding-claim-index" class="finding-claim-index tabular-num"></span>
+          </div>
+
+          <h3 id="finding-headline" class="finding-headline"></h3>
+
+          <div id="finding-yellow-boxes" class="yellow-boxes-row"></div>
+
+          <div id="finding-blue-box" class="blue-measure-box" hidden>
+            <span id="finding-blue-label" class="blue-measure-label"></span>
+            <span id="finding-blue-value" class="blue-measure-value tabular-num"></span>
+          </div>
+
+          <p id="finding-gmaps-row" class="gmaps-row" hidden>
+            <a id="finding-gmaps-link" class="text-link-btn" target="_blank" rel="noopener noreferrer">
+              Open in Google Maps
+            </a>
+          </p>
+
+          <div id="finding-ruler-wrap" class="ruler-wrap" hidden>
+            <svg id="finding-ruler-svg" class="ruler-svg" viewBox="0 0 360 62" role="img" aria-label="Scale ruler comparing report and measured distances"></svg>
+            <p class="ruler-caption">
+              To scale. Place data:
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.
+            </p>
+          </div>
+
+          <div id="finding-question-box" class="question-box">
+            <div class="question-box-head">
+              <span class="question-box-title">Question to ask</span>
+              <button id="copy-question-btn" type="button" class="btn btn-sm btn-ink-outline">Copy</button>
+            </div>
+            <p id="finding-question-text" class="question-box-text"></p>
+          </div>
+
+          <div class="finding-nav-row">
+            <button id="prev-claim-btn" type="button" class="btn btn-ink-outline">Previous</button>
+            <button id="next-claim-btn" type="button" class="btn btn-ink-primary">Next claim</button>
+            <button id="how-checked-btn" type="button" class="btn btn-ink-outline" aria-expanded="false" aria-controls="how-checked-drawer">
+              How we checked
+            </button>
+            <button id="empty-reset-btn" type="button" class="btn btn-ink-primary" hidden>
+              Check another report
+            </button>
+          </div>
+
+          <div class="verdict-block">
+            <p id="finding-verdict-line" class="finding-verdict-line"></p>
+            <p id="finding-reason-text" class="finding-reason-text"></p>
+            <p id="finding-caveat-text" class="finding-caveat-text"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Desktop orthogonal ink connector line (never crosses text; hidden on phones or no highlight) -->
+      <svg id="finding-connector-svg" class="finding-connector-svg" aria-hidden="true"></svg>
+
+      <!-- Slide-over "How we checked" drawer -->
+      <aside id="how-checked-drawer" class="evidence-drawer-panel" hidden aria-label="How we checked">
+        <div class="drawer-header">
+          <h3 class="drawer-title">How we checked</h3>
+          <button id="close-drawer-btn" type="button" class="btn btn-sm btn-ink-outline">Close</button>
+        </div>
+        <div id="how-checked-content" class="drawer-content"></div>
+      </aside>
+    </section>
+
+    <!-- VIEW 4: QUESTIONS FOR THE HEARING -->
+    <section id="view-questions" class="view view-questions" hidden aria-labelledby="questions-heading">
+      <div class="questions-sheet">
+        <div class="questions-header">
+          <div>
+            <h2 id="questions-heading" class="display-headline questions-title">Questions for the hearing</h2>
+            <p id="questions-doc-meta" class="questions-meta"></p>
+            <p class="questions-disclaimer">
+              These are questions to ask at the public hearing, not accusations. They are generated from fixed templates using only verified page references.
+            </p>
+          </div>
+          <div class="questions-actions no-print">
+            <button id="copy-all-questions-btn" type="button" class="btn btn-ink-outline">Copy all</button>
+            <button id="print-questions-btn" type="button" class="btn btn-ink-primary">Print</button>
+            <button id="back-to-findings-btn" type="button" class="btn btn-ink-outline">Back to findings</button>
+          </div>
+        </div>
+
+        <ol id="questions-list" class="questions-list"></ol>
+        <p id="questions-more-wrap" class="no-print" hidden>
+          <button id="show-all-questions-btn" type="button" class="btn btn-ink-outline"></button>
+        </p>
+
+        <footer class="questions-footer">
+          <p id="questions-coverage-line"></p>
+          <p>
+            Place data:
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.
+          </p>
+        </footer>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

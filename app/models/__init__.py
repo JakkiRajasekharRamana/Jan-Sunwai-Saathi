@@ -1,0 +1,63 @@
+"""Public re-exports for domain schemas, Gemini extraction schemas, and stage contracts."""
+
+from app.models.contracts import (
+    ExtractedPdfDocument,
+    GeminiExtractionResult,
+    QuoteVerificationResult,
+    ResolvedFeatureCandidate,
+)
+from app.models.gemini_schemas import (
+    GeminiClaimCandidate,
+    GeminiCoordinateCandidate,
+    GeminiExtractionOutput,
+)
+from app.models.schemas import (
+    AnalysisResponse,
+    AnalysisSummary,
+    ClaimCategory,
+    DatumStatus,
+    DistanceBasis,
+    DistanceOperator,
+    DocumentCoverage,
+    ErrorResponse,
+    EvidenceConfidence,
+    GeminiCallTelemetry,
+    GeometryFidelity,
+    LatLng,
+    MeasurementReference,
+    ProjectLocation,
+    PublicConfigResponse,
+    SourceMeasurement,
+    SourceTier,
+    Verdict,
+    VerifiedClaim,
+)
+
+__all__ = [
+    "AnalysisResponse",
+    "AnalysisSummary",
+    "ClaimCategory",
+    "DatumStatus",
+    "DistanceBasis",
+    "DistanceOperator",
+    "DocumentCoverage",
+    "ErrorResponse",
+    "EvidenceConfidence",
+    "ExtractedPdfDocument",
+    "GeminiCallTelemetry",
+    "GeminiClaimCandidate",
+    "GeminiCoordinateCandidate",
+    "GeminiExtractionOutput",
+    "GeminiExtractionResult",
+    "GeometryFidelity",
+    "LatLng",
+    "MeasurementReference",
+    "ProjectLocation",
+    "PublicConfigResponse",
+    "QuoteVerificationResult",
+    "ResolvedFeatureCandidate",
+    "SourceMeasurement",
+    "SourceTier",
+    "Verdict",
+    "VerifiedClaim",
+]
